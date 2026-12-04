@@ -1,0 +1,255 @@
+{
+  "project": {
+    "digest": "95fe16c9ad6c954a4605aa6e02bf9fa4a9855ae116e99bc6e86fe35c291c566a",
+    "value": {
+      "schema": 6,
+      "target": {
+        "name": "tokenize-vs-regex",
+        "version": "0.1.0",
+        "install_prefix": "",
+        "type": "executable",
+        "url": "",
+        "language": "c++",
+        "description": "",
+        "toolchain": "g++",
+        "sources": [
+          "src/*.cpp"
+        ],
+        "dependencies": [],
+        "runtime_dependencies": [],
+        "include_directories": [],
+        "link_directories": [],
+        "link_libraries": [],
+        "options": [
+          "standard-c++23",
+          "optimize-speed",
+          "-static-libstdc++",
+          "-static-libgcc"
+        ],
+        "data": [],
+        "templates": [],
+        "variables": {}
+      },
+      "members": [],
+      "tests": [],
+      "tasks": {},
+      "toolchains": []
+    }
+  },
+  "format": 1,
+  "toolchain": {
+    "digest": "e95a5c2a922f4c9ac158520c715f11ca47ad8d4419143949ff61b5fc96c421b0",
+    "value": {
+      "schema": 6,
+      "name": "g++",
+      "version": "generic",
+      "language": "c++",
+      "install_prefix": "",
+      "include_directory_prefix": "-I",
+      "include_directories": [],
+      "compiler_executable": "/usr/bin/g++",
+      "compiler_options": [
+        "-fPIE",
+        "-pthread"
+      ],
+      "archiver_executable": "/usr/bin/ar",
+      "archiver_options": [
+        "rcs"
+      ],
+      "linker_executable": "/usr/bin/g++",
+      "linker_options": [
+        "-fPIC",
+        "-shared"
+      ],
+      "link_directory_prefix": "-L",
+      "link_library_prefix": "-l",
+      "source_specifier_prefix": "-c",
+      "object_specifier_prefix": "-o",
+      "link_directories": [],
+      "shared_object_prefix": "lib",
+      "shared_object_suffix": ".so",
+      "archive_prefix": "lib",
+      "archive_suffix": ".a",
+      "executable_prefix": "",
+      "executable_suffix": "",
+      "object_build_options": [
+        "-fPIC"
+      ],
+      "object_prefix": "",
+      "object_suffix": ".o",
+      "sysroot": "/",
+      "sysroot_option_prefix": "--sysroot=",
+      "staging_directory": ".cxpm/staging",
+      "package_manager": "archive",
+      "system_libraries": [
+        "c",
+        "m",
+        "dl",
+        "pthread",
+        "rt",
+        "atomic",
+        "util",
+        "resolv",
+        "crypt",
+        "stdc++",
+        "gcc_s",
+        "supc++"
+      ],
+      "dependency_file_options": [
+        "-MMD",
+        "-MF"
+      ],
+      "options": {
+        "position-independent-code": {
+          "compile": [
+            "-fPIC"
+          ],
+          "link": []
+        },
+        "position-independent-executable": {
+          "compile": [
+            "-fPIE"
+          ],
+          "link": [
+            "-pie"
+          ]
+        },
+        "stack-protector-strong": {
+          "compile": [
+            "-fstack-protector-strong"
+          ],
+          "link": []
+        },
+        "stack-protector-all": {
+          "compile": [
+            "-fstack-protector-all"
+          ],
+          "link": []
+        },
+        "warnings-all": {
+          "compile": [
+            "-Wall"
+          ],
+          "link": []
+        },
+        "warnings-extra": {
+          "compile": [
+            "-Wextra"
+          ],
+          "link": []
+        },
+        "warnings-as-errors": {
+          "compile": [
+            "-Werror"
+          ],
+          "link": []
+        },
+        "optimize-none": {
+          "compile": [
+            "-O0"
+          ],
+          "link": []
+        },
+        "optimize-size": {
+          "compile": [
+            "-Os"
+          ],
+          "link": []
+        },
+        "optimize-speed": {
+          "compile": [
+            "-O2"
+          ],
+          "link": []
+        },
+        "optimize-maximum": {
+          "compile": [
+            "-O3"
+          ],
+          "link": []
+        },
+        "debug-information": {
+          "compile": [
+            "-g"
+          ],
+          "link": []
+        },
+        "standard-c11": {
+          "compile": [
+            "-std=c11"
+          ],
+          "link": []
+        },
+        "standard-c17": {
+          "compile": [
+            "-std=c17"
+          ],
+          "link": []
+        },
+        "standard-c++17": {
+          "compile": [
+            "-std=c++17"
+          ],
+          "link": []
+        },
+        "standard-c++20": {
+          "compile": [
+            "-std=c++20"
+          ],
+          "link": []
+        },
+        "standard-c++23": {
+          "compile": [
+            "-std=c++23"
+          ],
+          "link": []
+        },
+        "threads": {
+          "compile": [
+            "-pthread"
+          ],
+          "link": [
+            "-pthread"
+          ]
+        },
+        "link-time-optimization": {
+          "compile": [
+            "-flto"
+          ],
+          "link": [
+            "-flto"
+          ]
+        },
+        "address-sanitizer": {
+          "compile": [
+            "-fsanitize=address",
+            "-fno-omit-frame-pointer"
+          ],
+          "link": [
+            "-fsanitize=address"
+          ]
+        },
+        "undefined-behavior-sanitizer": {
+          "compile": [
+            "-fsanitize=undefined"
+          ],
+          "link": [
+            "-fsanitize=undefined"
+          ]
+        },
+        "coverage": {
+          "compile": [
+            "--coverage"
+          ],
+          "link": [
+            "--coverage"
+          ]
+        }
+      }
+    }
+  },
+  "packages": {
+    "digest": "c99de9dfd168c3e909ade106103dd3cbd3dedd560a3b6cea76d57453d966b125",
+    "value": []
+  }
+}

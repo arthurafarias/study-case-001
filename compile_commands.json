@@ -1,0 +1,41 @@
+[
+  {
+    "directory": "/home/arthur/Projects/Software/Interviews/Amazon/interview-03",
+    "file": "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/src/tokenize_vs_regex.cpp",
+    "output": "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/build/tokenize-vs-regex/objects/src/tokenize_vs_regex.cpp.o",
+    "arguments": [
+      "/usr/bin/g++",
+      "-fPIE",
+      "-pthread",
+      "-fPIC",
+      "-std=c++23",
+      "-O2",
+      "-static-libstdc++",
+      "-static-libgcc",
+      "-MMD",
+      "-MF",
+      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/build/tokenize-vs-regex/objects/src/tokenize_vs_regex.cpp.o.d",
+      "-c",
+      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/src/tokenize_vs_regex.cpp",
+      "-o",
+      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/build/tokenize-vs-regex/objects/src/tokenize_vs_regex.cpp.o"
+    ]
+  },
+  {
+    "directory": "/home/arthur/Projects/Software/Interviews/Amazon/interview-03",
+    "file": "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/package.cpp",
+    "output": "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/descriptors/libproject-96117d6fa859ffa1.so",
+    "arguments": [
+      "c++",
+      "-std=c++23",
+      "-fPIC",
+      "-shared",
+      "-I/home/arthur/.local/include",
+      "-I/usr/local/include/cxpm-interface",
+      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/package.cpp",
+      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/descriptors/project-96117d6fa859ffa1.loader.cpp",
+      "-o",
+      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/descriptors/libproject-96117d6fa859ffa1.so"
+    ]
+  }
+]
