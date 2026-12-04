@@ -1,1 +1,0 @@
-/usr/bin/g++ -fPIE -pthread -static-libstdc++ -static-libgcc -o /home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/build/tokenize-vs-regex/tokenize-vs-regex /home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/build/tokenize-vs-regex/objects/src/tokenize_vs_regex.cpp.o
