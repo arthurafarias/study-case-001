@@ -13,7 +13,6 @@
 // IPs before its timings are reported.
 
 #include <algorithm>
-#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstdint>
@@ -170,7 +169,7 @@ std::vector<std::string> generate_lines(std::size_t count, std::uint64_t seed) {
   static const char *versions[] = {"HTTP/1.0", "HTTP/1.1", "HTTP/2"};
   static const char *statuses[] = {"200", "204", "301", "302", "400",
                                    "401", "403", "404", "418", "429",
-                                   "500", "502", "-"};
+                                   "500", "502"};
   static const char *junk[] = {"t7678", "123", "queued=backend-7"};
 
   std::mt19937_64 rng{seed};
@@ -407,12 +406,56 @@ variant_result run_variant(const std::string &name,
   return result;
 }
 
+// Debug aid: print every field of a parsed object; [] marks an empty field.
+void print_log_object(const std::string &variant, const log_object &entry) {
+  std::cout << std::format(
+      "  {}\n"
+      "    ip=[{}] user=[{}] date=[{}] timezone=[{}]\n"
+      "    method=[{}] resource=[{}] version=[{}]\n"
+      "    status=[{}] unknown=[{}]\n",
+      variant, entry.ip, entry.user, entry.date, entry.timezone,
+      entry.http_request_method, entry.http_request_resource,
+      entry.http_request_version, entry.http_response_status_code,
+      entry.unknown);
+}
+
 int main(int argc, char *argv[]) {
   const std::size_t line_count = argc > 1 ? std::stoul(argv[1]) : 200000;
   const int reps = argc > 2 ? std::stoi(argv[2]) : 7;
   const std::uint64_t seed = argc > 3 ? std::stoull(argv[3]) : 42;
 
   auto lines = generate_lines(line_count, seed);
+
+  // Dump mode: parse the first few lines with every variant and print the
+  // resulting objects, to inspect which fields each variant fills.
+  if (argc > 4 && std::string_view{argv[4]} == "dump") {
+    constexpr std::size_t dump_lines = 3;
+    std::cout << std::format(
+        "first {} parsed log_objects per variant ([] = empty field):\n\n",
+        dump_lines);
+    log_object entry;
+    std::istringstream stream;
+
+    for (std::size_t i = 0; i < dump_lines && i < lines.size(); ++i) {
+      std::cout << std::format("line: {}\n", lines[i]);
+
+      parse_tokenizer_fresh(lines[i], entry, stream);
+      print_log_object("tokenizer (fresh)", entry);
+      parse_tokenizer_reuse(lines[i], entry, stream);
+      print_log_object("tokenizer (reuse)", entry);
+      parse_regex_full(lines[i], entry, stream);
+      print_log_object("regex (full)", entry);
+      parse_regex_targeted(lines[i], entry, stream);
+      print_log_object("regex (targeted)", entry);
+      parse_ranges_split(lines[i], entry, stream);
+      print_log_object("ranges::split", entry);
+      parse_strtok(lines[i], entry, stream);
+      print_log_object("strtok", entry);
+      std::cout << "\n";
+    }
+
+    return EXIT_SUCCESS;
+  }
 
   const std::size_t total_bytes = std::accumulate(
       lines.begin(), lines.end(), std::size_t{0},
