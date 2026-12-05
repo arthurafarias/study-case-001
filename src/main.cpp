@@ -6,6 +6,8 @@
 //   2. tokenizer-reuse - same machinery, one istringstream reused via str()
 //   3. regex-full - std::regex_match of the whole line into a log_object
 //   4. regex-targeted - std::regex_search capturing only ip and status
+//   5. ranges-split - views::split on spaces, fields 0 and 8
+//   6. strtok - the classic C tokenizer (strtok), fields 0 and 8
 //
 // Correctness gate: every variant must yield the identical set of unique 4xx
 // IPs before its timings are reported.
@@ -15,12 +17,14 @@
 #include <cctype>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <format>
-#include <iterator>
-#include <istream>
 #include <iostream>
+#include <istream>
+#include <iterator>
 #include <numeric>
 #include <random>
+#include <ranges>
 #include <regex>
 #include <set>
 #include <sstream>
@@ -133,8 +137,8 @@ std::istream &operator>>(std::istream &is, const repeat &token) {
 
   if (matched == 0) {
     is.setstate(std::ios_base::failbit);
-    throw parse_error(std::format("expected at least one \"{}\"",
-                                  token.value.token));
+    throw parse_error(
+        std::format("expected at least one \"{}\"", token.value.token));
   }
 
   return is;
@@ -144,10 +148,9 @@ std::istream &operator>>(std::istream &is, log_object &entry) {
   is >> token{entry.ip} >> delimiter{"-"} >> repeat{space{}} >>
       token{entry.user} >> delimiter{"["} >> token{entry.date} >>
       token{entry.timezone} >> delimiter{"]"} >> repeat{space{}} >>
-      delimiter{"\""} >> token{entry.http_request_method} >>
-      repeat{space{}} >> token{entry.http_request_resource} >>
-      repeat{space{}} >> token{entry.http_request_version} >>
-      delimiter{"\""} >> repeat{space{}} >>
+      delimiter{"\""} >> token{entry.http_request_method} >> repeat{space{}} >>
+      token{entry.http_request_resource} >> repeat{space{}} >>
+      token{entry.http_request_version} >> delimiter{"\""} >> repeat{space{}} >>
       token{entry.http_response_status_code} >> repeat{space{}} >>
       token{entry.unknown};
   return is;
@@ -160,9 +163,9 @@ std::istream &operator>>(std::istream &is, log_object &entry) {
 std::vector<std::string> generate_lines(std::size_t count, std::uint64_t seed) {
   static const char *methods[] = {"GET", "POST", "PUT", "DELETE", "HEAD"};
   static const char *resources[] = {
-      "/index.html",      "/test.html",  "/smurf",
-      "/foo/bar.html",    "/login",      "/healthcheck",
-      "/admin",           "/blurf",      "/a/deep/nested/path/resource.html",
+      "/index.html",      "/test.html",    "/smurf",
+      "/foo/bar.html",    "/login",        "/healthcheck",
+      "/admin",           "/blurf",        "/a/deep/nested/path/resource.html",
       "/api/v1/users/42", "/assets/app.js"};
   static const char *versions[] = {"HTTP/1.0", "HTTP/1.1", "HTTP/2"};
   static const char *statuses[] = {"200", "204", "301", "302", "400",
@@ -202,9 +205,9 @@ std::vector<std::string> generate_lines(std::size_t count, std::uint64_t seed) {
                    "{}.{}.{}.{} - nobody [10/Oct/2019:{:02d}:{:02d}:{:02d} "
                    "+0500] \"{} {} {}\" {} {}",
                    1 + rng() % 250, rng() % 256, rng() % 256, rng() % 256,
-                   rng() % 24, rng() % 60, rng() % 60,
-                   methods[rng() % 5], resources[rng() % 11],
-                   versions[rng() % 3], pick_status(), rng() % 100000);
+                   rng() % 24, rng() % 60, rng() % 60, methods[rng() % 5],
+                   resources[rng() % 11], versions[rng() % 3], pick_status(),
+                   rng() % 100000);
 
     if (rng() % 4 == 0) {
       line += ' ';
@@ -272,8 +275,8 @@ bool parse_regex_full(const std::string &line, log_object &entry,
   return true;
 }
 
-const std::regex targeted_re(
-    R"re(^([^ ]+) - [^ ]+ \[[^\]]+\] "[^"]*" ([^ ]+))re");
+const std::regex
+    targeted_re(R"re(^([^ ]+) - [^ ]+ \[[^\]]+\] "[^"]*" ([^ ]+))re");
 
 bool parse_regex_targeted(const std::string &line, log_object &entry,
                           std::istringstream &) {
@@ -291,35 +294,64 @@ bool parse_regex_targeted(const std::string &line, log_object &entry,
   return true;
 }
 
-// Field 0 is the ip, field 8 is the status: ip - user [date tz] "M r v" status size
+// Field 0 is the ip, field 8 is the status: ip - user [date tz] "M r v" status
+// size
 constexpr std::size_t split_ip_field = 0;
 constexpr std::size_t split_status_field = 8;
 
 bool parse_ranges_split(const std::string &line, log_object &entry,
                         std::istringstream &) {
+
   entry = log_object{};
+  auto count = 0;
 
-  std::array<std::string_view, split_status_field + 1> fields;
-  std::size_t count = 0;
+  for (const auto &part :
+       std::views::split(std::string_view{line}, ' ')) {
 
-  for (const auto &part : std::views::split(std::string_view{line}, ' ')) {
-    if (count < fields.size()) {
-      fields[count] = std::string_view{&*part.begin(),
-                                       static_cast<std::size_t>(
-                                           std::ranges::distance(part))};
+    if (count == split_ip_field) {
+      entry.ip.assign(part.begin(), part.end());
     }
 
-    ++count;
+    if (count == split_status_field) {
+      entry.http_response_status_code.assign(part.begin(), part.end());
+    }
+
+    count++;
   }
 
-  if (count <= split_status_field) {
+  if (count < split_status_field) {
     return false;
   }
 
-  entry.ip.assign(fields[split_ip_field]);
-  entry.http_response_status_code.assign(fields[split_status_field]);
-
   return true;
+}
+
+// strtok mutates the buffer it scans, so each line is copied into a reused
+// buffer first. Plain strtok holds its position in hidden global state (the
+// reentrant POSIX spelling, strtok_r, needs feature-test macros to be visible
+// here); the benchmark is single-threaded, so that state is never contended.
+// Fields 0 (ip) and 8 (status) are what the task needs.
+bool parse_strtok(const std::string &line, log_object &entry,
+                  std::istringstream &) {
+  entry = log_object{};
+
+  static thread_local std::string buffer;
+  buffer.assign(line);
+
+  char *token = std::strtok(buffer.data(), " ");
+
+  for (std::size_t index = 0; token != nullptr; ++index) {
+    if (index == split_ip_field) {
+      entry.ip.assign(token);
+    } else if (index == split_status_field) {
+      entry.http_response_status_code.assign(token);
+      return true;
+    }
+
+    token = std::strtok(nullptr, " ");
+  }
+
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -382,16 +414,14 @@ int main(int argc, char *argv[]) {
 
   auto lines = generate_lines(line_count, seed);
 
-  const std::size_t total_bytes =
-      std::accumulate(lines.begin(), lines.end(), std::size_t{0},
-                      [](std::size_t sum, const std::string &l) {
-                        return sum + l.size() + 1;
-                      });
+  const std::size_t total_bytes = std::accumulate(
+      lines.begin(), lines.end(), std::size_t{0},
+      [](std::size_t sum, const std::string &l) { return sum + l.size() + 1; });
 
   std::vector<variant_result> results;
-  results.push_back(run_variant(
-      "tokenizer (istringstream per line, as in main.cpp)", lines, reps,
-      parse_tokenizer_fresh));
+  results.push_back(
+      run_variant("tokenizer (istringstream per line, as in main.cpp)", lines,
+                  reps, parse_tokenizer_fresh));
   results.push_back(run_variant("tokenizer (reused istringstream)", lines, reps,
                                 parse_tokenizer_reuse));
   results.push_back(run_variant("regex_search (full line -> log_object)", lines,
@@ -400,6 +430,8 @@ int main(int argc, char *argv[]) {
                                 parse_regex_targeted));
   results.push_back(run_variant("ranges::split (ip + status only)", lines, reps,
                                 parse_ranges_split));
+  results.push_back(
+      run_variant("strtok (C, ip + status only)", lines, reps, parse_strtok));
 
   // Correctness gate: the tokenizer (as written) is the reference; every other
   // variant must agree on the unique-4xx set size and on zero parse failures.
@@ -413,8 +445,8 @@ int main(int argc, char *argv[]) {
   std::cout << std::format(
       "lines: {}  (~{:.1f} MiB)  seed: {}  reps: {}\n", line_count,
       static_cast<double>(total_bytes) / (1024.0 * 1024.0), seed, reps);
-  std::cout << std::format(
-      "unique 4xx IPs (all variants must agree): {}\n\n", reference);
+  std::cout << std::format("unique 4xx IPs (all variants must agree): {}\n\n",
+                           reference);
 
   if (!consistent) {
     std::cerr << "CORRECTNESS GATE FAILED - timings are void\n";

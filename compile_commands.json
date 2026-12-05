@@ -1,8 +1,8 @@
 [
   {
     "directory": "/home/arthur/Projects/Software/Interviews/Amazon/interview-03",
-    "file": "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/src/tokenize_vs_regex.cpp",
-    "output": "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/build/tokenize-vs-regex/objects/src/tokenize_vs_regex.cpp.o",
+    "file": "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/src/main.cpp",
+    "output": "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/build/studycase-001/objects/src/main.cpp.o",
     "arguments": [
       "/usr/bin/g++",
       "-fPIE",
@@ -14,11 +14,11 @@
       "-static-libgcc",
       "-MMD",
       "-MF",
-      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/build/tokenize-vs-regex/objects/src/tokenize_vs_regex.cpp.o.d",
+      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/build/studycase-001/objects/src/main.cpp.o.d",
       "-c",
-      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/src/tokenize_vs_regex.cpp",
+      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/src/main.cpp",
       "-o",
-      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/build/tokenize-vs-regex/objects/src/tokenize_vs_regex.cpp.o"
+      "/home/arthur/Projects/Software/Interviews/Amazon/interview-03/.cxpm/build/studycase-001/objects/src/main.cpp.o"
     ]
   },
   {

@@ -1,6 +1,6 @@
-# The Battle on Parsing Expressions: Tokenizer vs Regex vs Split, Measured
+# The Battle on Parsing Expressions: Tokenizer vs Regex vs Split vs strtok, Measured
 
-*Five ways to parse an access log in C++, benchmarked on the same 200,000 lines — and why the winner is 18x faster than the tokenizer.*
+*Six ways to parse an access log in C++, benchmarked on the same 200,000 lines — and why the winner is 18x faster than the tokenizer.*
 
 ---
 
@@ -20,15 +20,16 @@ The setup is a comparative study on Apache/NCSA-style access-log lines:
 1.47.58.204 - nobody [10/Oct/2019:07:43:12 +0500] "GET /index.html HTTP/1.1" 404 123
 ```
 
-200,000 randomly generated but always well-formed lines (~17.7 MiB), seven repetitions per variant, seed fixed at 42. Every variant must extract the unique set of IPs that produced a 4xx response, and — before any timing is reported — **every variant must agree on that set**. This run: 29,987 unique 4xx IPs from all five variants, zero parse failures. If the gate fails, the timings are void.
+200,000 randomly generated but always well-formed lines (~17.7 MiB), seven repetitions per variant, seed fixed at 42. Every variant must extract the unique set of IPs that produced a 4xx response, and — before any timing is reported — **every variant must agree on that set**. This run: 29,987 unique 4xx IPs from all six variants, zero parse failures. If the gate fails, the timings are void.
 
-The five contenders:
+The six contenders:
 
 1. **Tokenizer, fresh stream** — a hand-written grammar over iostreams: custom `token` and `delimiter` extractors composed into `operator>>(istream&, log_object&)`, with a new `istringstream` constructed per line (exactly as in the original `main.cpp`).
 2. **Tokenizer, reused stream** — the same grammar, but one `istringstream` reused via `str()`.
 3. **`regex_search` (full line)** — one anchored regex with nine capture groups filling a `log_object`.
 4. **`regex_search` (targeted)** — a regex capturing only the IP and the status.
 5. **`ranges::split`** — split the line on spaces, take field 0 and field 8.
+6. **`strtok`** — the classic C tokenizer, fields 0 and 8.
 
 ## The results
 
@@ -39,11 +40,12 @@ lines: 200000  (~17.7 MiB)  seed: 42  reps: 7
 unique 4xx IPs (all variants must agree): 29987
 
 variant                                              min ms     med ms ns/line (min)      MiB/s
-tokenizer (istringstream per line, as in main.cpp)      252.3      253.8         1262       70.1
-tokenizer (reused istringstream)                      239.8      240.4         1199       73.7
-regex_search (full line -> log_object)                530.1      535.3         2650       33.4
-regex_search (ip + status only)                       441.3      444.7         2206       40.1
-ranges::split (ip + status only)                       27.2       27.4          136      648.9
+tokenizer (istringstream per line, as in main.cpp)      248.9      250.3         1244       71.0
+tokenizer (reused istringstream)                      237.7      237.9         1188       74.4
+regex_search (full line -> log_object)                530.0      535.0         2650       33.4
+regex_search (ip + status only)                       442.1      446.0         2211       40.0
+ranges::split (ip + status only)                       27.1       27.2          135      652.9
+strtok (C, ip + status only)                           42.0       42.0          210      420.9
 ```
 
 The spread is striking: **648 MiB/s versus 33 MiB/s**. Same input, same compiler, same machine. Here is why each variant lands where it lands.
@@ -110,21 +112,48 @@ One honest refinement to the usual "it's memory-bound" story: 649 MiB/s is still
 
 This is the "parsing state machine" end of the spectrum: when the problem really scales, you trade the generality of an expressive grammar for a flat loop that does exactly the work required and nothing more.
 
+## Where strtok lands: fast, but not free
+
+The classic C answer to "just split the string" had to be in the race:
+
+```cpp
+static thread_local std::string buffer;
+buffer.assign(line);                       // strtok mutates its input
+
+char *token = std::strtok(buffer.data(), " ");
+for (std::size_t index = 0; token != nullptr; ++index) {
+  if (index == split_ip_field) entry.ip.assign(token);
+  else if (index == split_status_field) { entry.http_response_status_code.assign(token); return true; }
+  token = std::strtok(nullptr, " ");
+}
+```
+
+**210 ns per line, 421 MiB/s** — six times faster than the tokenizer, but a clear 55% behind `ranges::split`. That gap is instructive, because strtok is *also* just a byte scanner under the hood. It pays for four things the range does not:
+
+- **The defensive copy.** `strtok` writes NUL terminators into the buffer it scans, so it cannot run on a `const std::string&`. Every line is first copied into a reusable mutable buffer — an extra full pass over the data that `views::split` never pays, because it reads `string_view`s pointing into the original line.
+- **Hidden global state.** `strtok` remembers its position in a static (internal) variable: every call reads and writes it, which is also exactly why the function is a thread-safety hazard and why POSIX added `strtok_r`. The benchmark is single-threaded so the state is never contended — but the save/restore is still there, and it is still a global you cannot see.
+- **Call-based scanning.** strtok advances by calling delimiter-skipping helpers (strspn/strcspn-style) once per token — about ten calls per line, each with its own setup, instead of the split loop's three inlined instructions per byte.
+- **Different semantics for free.** strtok collapses runs of delimiters and skips leading ones; `views::split` yields empty fields for consecutive delimiters. On this generator's single-space data they agree (the correctness gate proves it), but they are not the same function — one more case of a tool being surprising exactly where its contract is implicit.
+
+The lesson I take from the pair: C's toolkit is genuinely fast — 210 ns/line without any C++ machinery at all — but "classic and simple" is not the same as "minimal work". The zero-copy range wins not because C++ is clever, but because it is the variant that touches the data exactly once and copies almost nothing. strtok touches every line twice (copy, then scan) and carries state between calls to do it.
+
 ## The trade, stated honestly
 
 | Variant | ns/line | MiB/s | What you get |
 |---|---:|---:|---|
-| tokenizer (fresh stream) | 1262 | 70 | full grammar, all fields, composable |
-| tokenizer (reused stream) | 1199 | 74 | same, minus per-line construction |
+| tokenizer (fresh stream) | 1244 | 71 | full grammar, all fields, composable |
+| tokenizer (reused stream) | 1188 | 74 | same, minus per-line construction |
 | regex (full line) | 2650 | 33 | all fields, one line of pattern |
-| regex (targeted) | 2206 | 40 | two fields, same engine overhead |
-| ranges::split | 136 | 649 | two fields, raw speed |
+| regex (targeted) | 2211 | 40 | two fields, same engine overhead |
+| ranges::split | 135 | 653 | two fields, raw speed, zero copies |
+| strtok | 210 | 421 | two fields, C speed, pays a copy + global state |
 
 Each approach buys something and pays something:
 
 - The **tokenizer** gives you a real, extensible grammar — the PEG-flavoured approach I trust for serialization work. You pay iostream overhead for it.
 - **Regex** is the worst of both worlds here: slow and hard to maintain. `std::regex` earns its reputation.
 - **`ranges::split`** is what you reach for when the format is rigid, the fields are positionally delimited, and you need throughput. It gives up the grammar's robustness (a quoted string containing a space would break it) and in exchange it runs at the speed of the memory system.
+- **`strtok`** is the portable, dependency-free answer that gets you within striking distance of the range — but it mutates its input, hides its position in a global, and merges consecutive delimiters, so read its contract before you trust it.
 
 The methodology mattered as much as the numbers: with a fixed seed, a correctness gate that all variants must agree on the answer before any timing is printed, and min/median over repetitions, the comparison is apples to apples. Fast code starts with *measuring* which part is actually slow — and in parsing, the framework you parse through (streams, regex engines) is usually the slow part, not the grammar itself.
 
